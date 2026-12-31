@@ -1,1 +1,5 @@
 build/
+data/
+*.gz
+*_ITCH50
+*_ITCH_50
