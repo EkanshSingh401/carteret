@@ -1,0 +1,15 @@
+cmake_minimum_required(VERSION 3.20)
+project(carteret CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+option(SANITIZE "Build with ASan and UBSan" OFF)
+add_compile_options(-Wall -Wextra -g)
+if(SANITIZE)
+  add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+
+enable_testing()
+add_executable(simple_book_test simple_book/main.cpp)
+add_test(NAME simple_book COMMAND simple_book_test)
