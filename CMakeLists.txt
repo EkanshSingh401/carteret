@@ -13,3 +13,6 @@ endif()
 enable_testing()
 add_executable(simple_book_test simple_book/main.cpp)
 add_test(NAME simple_book COMMAND simple_book_test)
+
+add_executable(wire_test itch/wire_test.cpp)
+add_test(NAME wire COMMAND wire_test)
