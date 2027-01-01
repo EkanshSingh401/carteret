@@ -23,6 +23,14 @@ inline uint32_t read_u32(const uint8_t* bytes) {
     return __builtin_bswap32(value);
 }
 
+/* Reads a 6-byte big-endian number. Copying exactly 6 bytes keeps the read
+inside the field; the swap leaves the 2 unused bytes at the bottom, so shift. */
+inline uint64_t read_u48(const uint8_t* bytes) {
+    uint64_t value = 0;
+    std::memcpy(&value, bytes, 6);
+    return __builtin_bswap64(value) >> 16;
+}
+
 // Reads an 8-byte big-endian number.
 inline uint64_t read_u64(const uint8_t* bytes) {
     uint64_t value;

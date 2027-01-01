@@ -16,3 +16,6 @@ add_test(NAME simple_book COMMAND simple_book_test)
 
 add_executable(wire_test itch/wire_test.cpp)
 add_test(NAME wire COMMAND wire_test)
+
+add_executable(messages_test itch/messages_test.cpp)
+add_test(NAME messages COMMAND messages_test)

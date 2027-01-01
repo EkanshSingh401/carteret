@@ -29,6 +29,12 @@ void test_read_u32() {
     assert(read_u32(bytes.data()) == 0x81020304);
 }
 
+// The buffer is exactly 6 bytes, so ASan catches a read of 8.
+void test_read_u48() {
+    const Bytes bytes = {0x81, 0x02, 0x03, 0x04, 0x05, 0x06};
+    assert(read_u48(bytes.data()) == 0x810203040506);
+}
+
 // Same checks as above, at full width.
 void test_read_u64() {
     const Bytes bytes = {0x81, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
@@ -41,6 +47,7 @@ void test_read_unaligned() {
                                         0x05, 0x06, 0x07, 0x08};
     assert(read_u16(bytes + 1) == 0x0102);
     assert(read_u32(bytes + 1) == 0x01020304);
+    assert(read_u48(bytes + 1) == 0x010203040506);
     assert(read_u64(bytes + 1) == 0x0102030405060708);
 }
 
@@ -134,6 +141,7 @@ void test_view_points_into_file() {
 int main() {
     test_read_u16();
     test_read_u32();
+    test_read_u48();
     test_read_u64();
     test_read_unaligned();
     test_two_messages_then_end_marker();
