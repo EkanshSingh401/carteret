@@ -1,0 +1,27 @@
+total 28734686
+A 10580123
+B 0
+C 2304
+D 10164658
+E 679389
+F 49470
+H 8867
+I 0
+J 0
+K 0
+L 5936
+N 4636704
+O 0
+P 243778
+Q 0
+R 8849
+S 6
+U 2046443
+V 1
+W 0
+X 299199
+Y 8959
+h 0
+unknown type 0
+wrong length 0
+complete yes
