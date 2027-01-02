@@ -1,0 +1,5 @@
+# easily-swappable-parameters is off because fixing it means a new type for every
+# id, price and quantity, and the parameter names already say which is which.
+Checks: '-*,bugprone-*,performance-*,-bugprone-easily-swappable-parameters'
+WarningsAsErrors: '*'
+HeaderFilterRegex: '/(itch|simple_book|tools)/'

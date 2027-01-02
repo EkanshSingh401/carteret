@@ -1,14 +1,14 @@
-// Release builds define NDEBUG, which would silently turn every assert off.
-#undef NDEBUG
-#include <cassert>
-
 #include "messages.hpp"
+
+#include <gtest/gtest.h>
 
 #include <array>
 #include <cstdint>
-#include <iostream>
 #include <string_view>
 #include <vector>
+
+// clang-tidy cannot see that ASSERT_TRUE stops the test on an empty optional.
+// NOLINTBEGIN(bugprone-unchecked-optional-access)
 
 // Messages are vectors because ASan catches reads past the end of a heap block.
 using Bytes = std::vector<uint8_t>;
@@ -28,7 +28,7 @@ Bytes blank_message(char type, size_t size) {
 
 /* Number bytes count upwards and never repeat, so reading a field from the
 wrong offset or with the wrong width always gives a different value. */
-void test_decode_file() {
+TEST(Messages, DecodeFile) {
     const Bytes file = {
         0x00, 0x27,                                        // length 39
         'R',
@@ -67,45 +67,45 @@ void test_decode_file() {
     FrameReader reader(file);
 
     const auto directory_message = reader.next_message();
-    assert(directory_message);
+    ASSERT_TRUE(directory_message);
     const auto directory = decode_stock_directory(*directory_message);
-    assert(directory);
-    assert(directory->locate == 0x0102);
-    assert(directory->timestamp == 0x05060708090A);
-    assert(as_text(directory->stock) == "AAPL    ");
+    ASSERT_TRUE(directory);
+    EXPECT_EQ(directory->locate, 0x0102);
+    EXPECT_EQ(directory->timestamp, 0x05060708090A);
+    EXPECT_EQ(as_text(directory->stock), "AAPL    ");
 
     const auto add_message = reader.next_message();
-    assert(add_message);
+    ASSERT_TRUE(add_message);
     const auto order = decode_add_order(*add_message);
-    assert(order);
-    assert(order->locate == 0x1112);
-    assert(order->timestamp == 0x15161718191A);
-    assert(order->reference == 0x1B1C1D1E1F202122);
-    assert(order->side == 'B');
-    assert(order->shares == 0x23242526);
-    assert(as_text(order->stock) == "MSFT    ");
-    assert(order->price == 0x2728292A);
-    assert(as_text(order->firm) == "    ");
+    ASSERT_TRUE(order);
+    EXPECT_EQ(order->locate, 0x1112);
+    EXPECT_EQ(order->timestamp, 0x15161718191A);
+    EXPECT_EQ(order->reference, 0x1B1C1D1E1F202122);
+    EXPECT_EQ(order->side, 'B');
+    EXPECT_EQ(order->shares, 0x23242526);
+    EXPECT_EQ(as_text(order->stock), "MSFT    ");
+    EXPECT_EQ(order->price, 0x2728292A);
+    EXPECT_EQ(as_text(order->firm), "    ");
 
     const auto firm_message = reader.next_message();
-    assert(firm_message);
+    ASSERT_TRUE(firm_message);
     const auto firm_order = decode_add_order(*firm_message);
-    assert(firm_order);
-    assert(firm_order->locate == 0xB1B2);
-    assert(firm_order->timestamp == 0xB5B6B7B8B9BA);
-    assert(firm_order->reference == 0xBBBCBDBEBFC0C1C2);
-    assert(firm_order->side == 'S');
-    assert(firm_order->shares == 0xC3C4C5C6);
-    assert(as_text(firm_order->stock) == "GOOGL   ");
-    assert(firm_order->price == 0xC7C8C9CA);
-    assert(as_text(firm_order->firm) == "GSCO");
+    ASSERT_TRUE(firm_order);
+    EXPECT_EQ(firm_order->locate, 0xB1B2);
+    EXPECT_EQ(firm_order->timestamp, 0xB5B6B7B8B9BA);
+    EXPECT_EQ(firm_order->reference, 0xBBBCBDBEBFC0C1C2);
+    EXPECT_EQ(firm_order->side, 'S');
+    EXPECT_EQ(firm_order->shares, 0xC3C4C5C6);
+    EXPECT_EQ(as_text(firm_order->stock), "GOOGL   ");
+    EXPECT_EQ(firm_order->price, 0xC7C8C9CA);
+    EXPECT_EQ(as_text(firm_order->firm), "GSCO");
 
-    assert(!reader.next_message());
-    assert(reader.stop_reason() == StopReason::EndMarker);
+    EXPECT_FALSE(reader.next_message());
+    EXPECT_EQ(reader.stop_reason(), StopReason::EndMarker);
 }
 
 // E is C without the last two fields, so its bytes stop after the match number.
-void test_decode_order_executed() {
+TEST(Messages, DecodeOrderExecuted) {
     const Bytes message = {
         'E',
         0x01, 0x02,                                        // locate
@@ -116,15 +116,15 @@ void test_decode_order_executed() {
         0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E,    // match, not decoded
     };
     const auto execution = decode_order_executed(message);
-    assert(execution);
-    assert(execution->locate == 0x0102);
-    assert(execution->timestamp == 0x05060708090A);
-    assert(execution->reference == 0x0B0C0D0E0F101112);
-    assert(execution->shares == 0x13141516);
+    ASSERT_TRUE(execution);
+    EXPECT_EQ(execution->locate, 0x0102);
+    EXPECT_EQ(execution->timestamp, 0x05060708090A);
+    EXPECT_EQ(execution->reference, 0x0B0C0D0E0F101112);
+    EXPECT_EQ(execution->shares, 0x13141516);
 }
 
 // Printable and price sit after the match number, so skipping it must be exact.
-void test_decode_order_executed_with_price() {
+TEST(Messages, DecodeOrderExecutedWithPrice) {
     const Bytes message = {
         'C',
         0x21, 0x22,                                        // locate
@@ -137,17 +137,17 @@ void test_decode_order_executed_with_price() {
         0x3F, 0x40, 0x41, 0x42,                            // price
     };
     const auto execution = decode_order_executed_with_price(message);
-    assert(execution);
-    assert(execution->locate == 0x2122);
-    assert(execution->timestamp == 0x25262728292A);
-    assert(execution->reference == 0x2B2C2D2E2F303132);
-    assert(execution->shares == 0x33343536);
-    assert(execution->printable == 'Y');
-    assert(execution->price == 0x3F404142);
+    ASSERT_TRUE(execution);
+    EXPECT_EQ(execution->locate, 0x2122);
+    EXPECT_EQ(execution->timestamp, 0x25262728292A);
+    EXPECT_EQ(execution->reference, 0x2B2C2D2E2F303132);
+    EXPECT_EQ(execution->shares, 0x33343536);
+    EXPECT_EQ(execution->printable, 'Y');
+    EXPECT_EQ(execution->price, 0x3F404142);
 }
 
 // Shares are the last field, so reading too far would leave the message.
-void test_decode_order_cancel() {
+TEST(Messages, DecodeOrderCancel) {
     const Bytes message = {
         'X',
         0x61, 0x62,                                        // locate
@@ -157,15 +157,15 @@ void test_decode_order_cancel() {
         0x73, 0x74, 0x75, 0x76,                            // cancelled shares
     };
     const auto cancel = decode_order_cancel(message);
-    assert(cancel);
-    assert(cancel->locate == 0x6162);
-    assert(cancel->timestamp == 0x65666768696A);
-    assert(cancel->reference == 0x6B6C6D6E6F707172);
-    assert(cancel->cancelled_shares == 0x73747576);
+    ASSERT_TRUE(cancel);
+    EXPECT_EQ(cancel->locate, 0x6162);
+    EXPECT_EQ(cancel->timestamp, 0x65666768696A);
+    EXPECT_EQ(cancel->reference, 0x6B6C6D6E6F707172);
+    EXPECT_EQ(cancel->cancelled_shares, 0x73747576);
 }
 
 // The shortest order message: nothing follows the reference.
-void test_decode_order_delete() {
+TEST(Messages, DecodeOrderDelete) {
     const Bytes message = {
         'D',
         0x81, 0x82,                                        // locate
@@ -174,14 +174,14 @@ void test_decode_order_delete() {
         0x8B, 0x8C, 0x8D, 0x8E, 0x8F, 0x90, 0x91, 0x92,    // reference
     };
     const auto deletion = decode_order_delete(message);
-    assert(deletion);
-    assert(deletion->locate == 0x8182);
-    assert(deletion->timestamp == 0x85868788898A);
-    assert(deletion->reference == 0x8B8C8D8E8F909192);
+    ASSERT_TRUE(deletion);
+    EXPECT_EQ(deletion->locate, 0x8182);
+    EXPECT_EQ(deletion->timestamp, 0x85868788898A);
+    EXPECT_EQ(deletion->reference, 0x8B8C8D8E8F909192);
 }
 
 // Mixing up the two references would corrupt the book without any error.
-void test_decode_order_replace() {
+TEST(Messages, DecodeOrderReplace) {
     const Bytes message = {
         'U',
         0xA1, 0xA2,                                        // locate
@@ -193,18 +193,18 @@ void test_decode_order_replace() {
         0xBF, 0xC0, 0xC1, 0xC2,                            // price
     };
     const auto replacement = decode_order_replace(message);
-    assert(replacement);
-    assert(replacement->locate == 0xA1A2);
-    assert(replacement->timestamp == 0xA5A6A7A8A9AA);
-    assert(replacement->old_reference == 0xABACADAEAFB0B1B2);
-    assert(replacement->new_reference == 0xB3B4B5B6B7B8B9BA);
-    assert(replacement->shares == 0xBBBCBDBE);
-    assert(replacement->price == 0xBFC0C1C2);
+    ASSERT_TRUE(replacement);
+    EXPECT_EQ(replacement->locate, 0xA1A2);
+    EXPECT_EQ(replacement->timestamp, 0xA5A6A7A8A9AA);
+    EXPECT_EQ(replacement->old_reference, 0xABACADAEAFB0B1B2);
+    EXPECT_EQ(replacement->new_reference, 0xB3B4B5B6B7B8B9BA);
+    EXPECT_EQ(replacement->shares, 0xBBBCBDBE);
+    EXPECT_EQ(replacement->price, 0xBFC0C1C2);
 }
 
 /* Lists every size again so a typo in the table shows up here. The final count
 proves that no other byte is accepted, including the wrong case. */
-void test_expected_size() {
+TEST(Messages, ExpectedSize) {
     struct KnownType {
         char type;
         size_t size;
@@ -216,7 +216,7 @@ void test_expected_size() {
         {'Q', 40}, {'B', 19}, {'I', 50}, {'N', 20}, {'O', 48},
     };
     for (const KnownType& known : known_types) {
-        assert(expected_size(known.type) == known.size);
+        EXPECT_EQ(expected_size(known.type), known.size);
     }
 
     size_t accepted = 0;
@@ -225,7 +225,7 @@ void test_expected_size() {
             ++accepted;
         }
     }
-    assert(accepted == known_types.size());
+    EXPECT_EQ(accepted, known_types.size());
 
     // Fails to compile if the table cannot be used at compile time.
     static_assert(expected_size('h') == 21 && !expected_size('a'));
@@ -233,87 +233,73 @@ void test_expected_size() {
 
 /* Zero side, shares and price are bad values, but judging them is the book's
 job. This also proves the rejections below are not caused by blank fields. */
-void test_bad_values_still_decode() {
-    assert(decode_stock_directory(blank_message('R', 39)));
-    assert(decode_add_order(blank_message('A', 36)));
-    assert(decode_add_order(blank_message('F', 40)));
-    assert(decode_order_executed(blank_message('E', 31)));
-    assert(decode_order_executed_with_price(blank_message('C', 36)));
-    assert(decode_order_cancel(blank_message('X', 23)));
-    assert(decode_order_delete(blank_message('D', 19)));
-    assert(decode_order_replace(blank_message('U', 35)));
+TEST(Messages, BadValuesStillDecode) {
+    EXPECT_TRUE(decode_stock_directory(blank_message('R', 39)));
+    EXPECT_TRUE(decode_add_order(blank_message('A', 36)));
+    EXPECT_TRUE(decode_add_order(blank_message('F', 40)));
+    EXPECT_TRUE(decode_order_executed(blank_message('E', 31)));
+    EXPECT_TRUE(decode_order_executed_with_price(blank_message('C', 36)));
+    EXPECT_TRUE(decode_order_cancel(blank_message('X', 23)));
+    EXPECT_TRUE(decode_order_delete(blank_message('D', 19)));
+    EXPECT_TRUE(decode_order_replace(blank_message('U', 35)));
 }
 
 /* One byte either side of the right size. Pairs that look alike (A and F, E and
 C) are also tried at each other's size. */
-void test_wrong_size() {
-    assert(!decode_stock_directory(blank_message('R', 38)));
-    assert(!decode_stock_directory(blank_message('R', 40)));
+TEST(Messages, WrongSize) {
+    EXPECT_FALSE(decode_stock_directory(blank_message('R', 38)));
+    EXPECT_FALSE(decode_stock_directory(blank_message('R', 40)));
 
-    assert(!decode_add_order(blank_message('A', 35)));
-    assert(!decode_add_order(blank_message('A', 37)));
-    assert(!decode_add_order(blank_message('A', 40)));
+    EXPECT_FALSE(decode_add_order(blank_message('A', 35)));
+    EXPECT_FALSE(decode_add_order(blank_message('A', 37)));
+    EXPECT_FALSE(decode_add_order(blank_message('A', 40)));
 
-    assert(!decode_add_order(blank_message('F', 39)));
-    assert(!decode_add_order(blank_message('F', 41)));
-    assert(!decode_add_order(blank_message('F', 36)));
+    EXPECT_FALSE(decode_add_order(blank_message('F', 39)));
+    EXPECT_FALSE(decode_add_order(blank_message('F', 41)));
+    EXPECT_FALSE(decode_add_order(blank_message('F', 36)));
 
-    assert(!decode_order_executed(blank_message('E', 30)));
-    assert(!decode_order_executed(blank_message('E', 32)));
-    assert(!decode_order_executed(blank_message('E', 36)));
+    EXPECT_FALSE(decode_order_executed(blank_message('E', 30)));
+    EXPECT_FALSE(decode_order_executed(blank_message('E', 32)));
+    EXPECT_FALSE(decode_order_executed(blank_message('E', 36)));
 
-    assert(!decode_order_executed_with_price(blank_message('C', 35)));
-    assert(!decode_order_executed_with_price(blank_message('C', 37)));
-    assert(!decode_order_executed_with_price(blank_message('C', 31)));
+    EXPECT_FALSE(decode_order_executed_with_price(blank_message('C', 35)));
+    EXPECT_FALSE(decode_order_executed_with_price(blank_message('C', 37)));
+    EXPECT_FALSE(decode_order_executed_with_price(blank_message('C', 31)));
 
-    assert(!decode_order_cancel(blank_message('X', 22)));
-    assert(!decode_order_cancel(blank_message('X', 24)));
+    EXPECT_FALSE(decode_order_cancel(blank_message('X', 22)));
+    EXPECT_FALSE(decode_order_cancel(blank_message('X', 24)));
 
-    assert(!decode_order_delete(blank_message('D', 18)));
-    assert(!decode_order_delete(blank_message('D', 20)));
+    EXPECT_FALSE(decode_order_delete(blank_message('D', 18)));
+    EXPECT_FALSE(decode_order_delete(blank_message('D', 20)));
 
-    assert(!decode_order_replace(blank_message('U', 34)));
-    assert(!decode_order_replace(blank_message('U', 36)));
+    EXPECT_FALSE(decode_order_replace(blank_message('U', 34)));
+    EXPECT_FALSE(decode_order_replace(blank_message('U', 36)));
 }
 
 /* The sizes are right, so only the type check can reject these. Where a real
 type has the same size (A and C, B and D, J and U), that type is used. */
-void test_wrong_type() {
-    assert(!decode_stock_directory(blank_message('A', 39)));
-    assert(!decode_add_order(blank_message('R', 36)));
-    assert(!decode_add_order(blank_message('R', 40)));
-    assert(!decode_add_order(blank_message('C', 36)));
-    assert(!decode_order_executed(blank_message('C', 31)));
-    assert(!decode_order_executed_with_price(blank_message('A', 36)));
-    assert(!decode_order_cancel(blank_message('D', 23)));
-    assert(!decode_order_delete(blank_message('B', 19)));
-    assert(!decode_order_replace(blank_message('J', 35)));
+TEST(Messages, WrongType) {
+    EXPECT_FALSE(decode_stock_directory(blank_message('A', 39)));
+    EXPECT_FALSE(decode_add_order(blank_message('R', 36)));
+    EXPECT_FALSE(decode_add_order(blank_message('R', 40)));
+    EXPECT_FALSE(decode_add_order(blank_message('C', 36)));
+    EXPECT_FALSE(decode_order_executed(blank_message('C', 31)));
+    EXPECT_FALSE(decode_order_executed_with_price(blank_message('A', 36)));
+    EXPECT_FALSE(decode_order_cancel(blank_message('D', 23)));
+    EXPECT_FALSE(decode_order_delete(blank_message('B', 19)));
+    EXPECT_FALSE(decode_order_replace(blank_message('J', 35)));
 }
 
 // There is no type byte here, so even looking at the type would be a bad read.
-void test_empty_message() {
+TEST(Messages, EmptyMessage) {
     const std::span<const uint8_t> empty;
-    assert(!decode_stock_directory(empty));
-    assert(!decode_add_order(empty));
-    assert(!decode_order_executed(empty));
-    assert(!decode_order_executed_with_price(empty));
-    assert(!decode_order_cancel(empty));
-    assert(!decode_order_delete(empty));
-    assert(!decode_order_replace(empty));
+    EXPECT_FALSE(decode_stock_directory(empty));
+    EXPECT_FALSE(decode_add_order(empty));
+    EXPECT_FALSE(decode_order_executed(empty));
+    EXPECT_FALSE(decode_order_executed_with_price(empty));
+    EXPECT_FALSE(decode_order_cancel(empty));
+    EXPECT_FALSE(decode_order_delete(empty));
+    EXPECT_FALSE(decode_order_replace(empty));
 }
 
-// Runs every case; the first failed assert aborts the program.
-int main() {
-    test_decode_file();
-    test_decode_order_executed();
-    test_decode_order_executed_with_price();
-    test_decode_order_cancel();
-    test_decode_order_delete();
-    test_decode_order_replace();
-    test_expected_size();
-    test_bad_values_still_decode();
-    test_wrong_size();
-    test_wrong_type();
-    test_empty_message();
-    std::cout << "messages passed\n";
-}
+// NOLINTEND(bugprone-unchecked-optional-access)

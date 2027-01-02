@@ -147,7 +147,8 @@ struct OrderReplace {
 /* True if the message is this type and exactly the right size. Size goes first
 because an empty message has no type byte to read. */
 inline bool has_type_and_size(std::span<const uint8_t> message, char type) {
-    return message.size() == expected_size(type) && message[kTypeOffset] == type;
+    return message.size() == expected_size(type) &&
+           message[kTypeOffset] == static_cast<uint8_t>(type);
 }
 
 // Copies a fixed-width text field, keeping its padding.

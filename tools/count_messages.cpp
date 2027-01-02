@@ -58,7 +58,9 @@ void print_counts(const MessageCounts& counts) {
     std::cout << "complete " << (counts.is_complete ? "yes" : "no") << '\n';
 }
 
-// Counts the messages in one file and reports whether all of it is good.
+/* Counts the messages in one file and reports whether all of it is good.
+Running out of memory may throw; ending the program is the right response. */
+// NOLINTNEXTLINE(bugprone-exception-escape)
 int main(int argument_count, char** arguments) {
     if (argument_count != 2) {
         std::cerr << "usage: count_messages <itch file>\n";

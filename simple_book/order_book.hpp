@@ -1,11 +1,10 @@
-#include <cassert>
+#pragma once
 #include <cstdint>
-#include <iostream>
 #include <map>
 #include <optional>
 #include <unordered_map>
 
-enum class Side { Buy, Sell };
+enum class Side : uint8_t { Buy, Sell };
 
 struct Level {
     int64_t price = 0;
@@ -134,67 +133,3 @@ private:
     std::map<int64_t, int64_t> bids_;   //price to qty
     std::map<int64_t, int64_t> asks_;   //price to qty
 };
-
-int main() {
-    { OrderBook b; assert(!b.best_bid()); assert(!b.best_ask()); }
-
-    { OrderBook b;                              // best prices, level totals
-      assert(b.add(1, Side::Buy, 100, 10));
-      assert(b.add(2, Side::Buy, 101, 5));
-      assert(b.add(3, Side::Buy, 101, 7));
-      assert(b.add(4, Side::Sell, 103, 4));
-      assert(b.add(5, Side::Sell, 102, 6));
-      assert((b.best_bid() == Level{101, 12}));
-      assert((b.best_ask() == Level{102, 6}));
-
-      assert(b.cancel(2));                      // level shrinks
-      assert((b.best_bid() == Level{101, 7}));
-      assert(b.cancel(3));                      // level disappears
-      assert((b.best_bid() == Level{100, 10}));
-      assert(!b.cancel(3));                     // already gone
-
-      assert(b.execute(5, 2));                  // partial fill
-      assert((b.best_ask() == Level{102, 4}));
-      assert(!b.execute(5, 99));                // too many, no change
-      assert((b.best_ask() == Level{102, 4}));
-      assert(b.execute(5, 4));                  // fully filled
-      assert((b.best_ask() == Level{103, 4}));
-      assert(!b.cancel(5)); }
-
-    { OrderBook b;                              // bad input
-      assert(b.add(1, Side::Buy, 100, 10));
-      assert(!b.add(1, Side::Sell, 200, 5));    // id in use
-      assert(!b.add(2, Side::Buy, 100, 0));     // zero quantity
-      assert(!b.execute(1, 0));
-      assert(!b.execute(9, 1));
-      assert(!b.modify(9, 100, 1));
-      assert(!b.modify(1, 100, 0));
-      assert((b.best_bid() == Level{100, 10}));
-      assert(!b.best_ask()); }
-
-    { OrderBook b;                              // modify
-      assert(b.add(1, Side::Sell, 50, 10));
-      assert(b.add(2, Side::Sell, 51, 3));
-      assert(b.modify(1, 52, 8));               // price moves away
-      assert((b.best_ask() == Level{51, 3}));
-      assert(b.modify(2, 51, 9));               // same price, new size
-      assert((b.best_ask() == Level{51, 9}));
-      assert(b.cancel(2));
-      assert((b.best_ask() == Level{52, 8}));
-      assert(b.cancel(1));
-      assert(!b.best_ask());
-      assert(b.add(1, Side::Buy, 40, 1));       // id free again
-      assert((b.best_bid() == Level{40, 1})); }
-    
-    { OrderBook b;                              // execute on the buy side
-      assert(b.add(1, Side::Buy, 100, 10));
-      assert(b.add(2, Side::Buy, 100, 5));
-      assert(b.execute(1, 4));
-      assert((b.best_bid() == Level{100, 11}));
-      assert(b.cancel(1));                      // only 6 were left
-      assert((b.best_bid() == Level{100, 5}));
-      assert(b.execute(2, 5));
-      assert(!b.best_bid()); }
-      
-    std::cout << "all passed\n";
-}

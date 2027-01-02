@@ -2,12 +2,24 @@ name: ci
 on: [push]
 jobs:
   test:
+    name: ${{ matrix.compiler }} ${{ matrix.preset }}
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false    # one broken compiler should not hide the others
       matrix:
-        sanitize: ["OFF", "ON"]
+        compiler: [g++, clang++]
+        preset: [release, asan]
     steps:
       - uses: actions/checkout@v4
-      - run: cmake -B build -DSANITIZE=${{ matrix.sanitize }}
-      - run: cmake --build build
-      - run: ctest --test-dir build --output-on-failure
+      - run: cmake --preset ${{ matrix.preset }} -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
+      - run: cmake --build --preset ${{ matrix.preset }}
+      - run: ctest --preset ${{ matrix.preset }}
+
+  clang-tidy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # clang++ so that clang-tidy understands every flag in the compile commands.
+      - run: cmake --preset release -DCMAKE_CXX_COMPILER=clang++
+      - run: clang-tidy --version
+      - run: clang-tidy -p build-release --quiet $(git ls-files '*.cpp')

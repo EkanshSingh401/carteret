@@ -28,7 +28,7 @@ inside the field; the swap leaves the 2 unused bytes at the bottom, so shift. */
 inline uint64_t read_u48(const uint8_t* bytes) {
     uint64_t value = 0;
     std::memcpy(&value, bytes, 6);
-    return __builtin_bswap64(value) >> 16;
+    return __builtin_bswap64(value) >> 16U;
 }
 
 // Reads an 8-byte big-endian number.
@@ -39,7 +39,7 @@ inline uint64_t read_u64(const uint8_t* bytes) {
 }
 
 // Why a FrameReader stopped. None means it has not stopped yet.
-enum class StopReason { None, EndMarker, EndOfBytes, Truncated };
+enum class StopReason : uint8_t { None, EndMarker, EndOfBytes, Truncated };
 
 /* Splits an ITCH file into messages. It only views the bytes, so the buffer
 must outlive both the reader and every message it returns. */

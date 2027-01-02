@@ -1,76 +1,76 @@
-// Release builds define NDEBUG, which would silently turn every assert off.
-#undef NDEBUG
-#include <cassert>
-
 #include "wire.hpp"
 
+#include <gtest/gtest.h>
+
 #include <cstdint>
-#include <iostream>
 #include <vector>
+
+// clang-tidy cannot see that ASSERT_TRUE stops the test on an empty optional.
+// NOLINTBEGIN(bugprone-unchecked-optional-access)
 
 // Files are vectors because ASan catches reads past the end of a heap block.
 using Bytes = std::vector<uint8_t>;
 
-// Asserts that the reader has stopped for the expected reason.
+// Checks that the reader has stopped for the expected reason.
 void expect_stop(FrameReader& reader, StopReason expected) {
-    assert(!reader.next_message());
-    assert(reader.stop_reason() == expected);
+    EXPECT_FALSE(reader.next_message());
+    EXPECT_EQ(reader.stop_reason(), expected);
 }
 
 // Every byte differs, so a wrong byte order cannot pass by luck.
-void test_read_u16() {
+TEST(Wire, ReadU16) {
     const Bytes bytes = {0x81, 0x02};
-    assert(read_u16(bytes.data()) == 0x8102);
+    EXPECT_EQ(read_u16(bytes.data()), 0x8102);
 }
 
 // The high bit is set to catch accidental sign extension.
-void test_read_u32() {
+TEST(Wire, ReadU32) {
     const Bytes bytes = {0x81, 0x02, 0x03, 0x04};
-    assert(read_u32(bytes.data()) == 0x81020304);
+    EXPECT_EQ(read_u32(bytes.data()), 0x81020304);
 }
 
 // The buffer is exactly 6 bytes, so ASan catches a read of 8.
-void test_read_u48() {
+TEST(Wire, ReadU48) {
     const Bytes bytes = {0x81, 0x02, 0x03, 0x04, 0x05, 0x06};
-    assert(read_u48(bytes.data()) == 0x810203040506);
+    EXPECT_EQ(read_u48(bytes.data()), 0x810203040506);
 }
 
 // Same checks as above, at full width.
-void test_read_u64() {
+TEST(Wire, ReadU64) {
     const Bytes bytes = {0x81, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
-    assert(read_u64(bytes.data()) == 0x8102030405060708);
+    EXPECT_EQ(read_u64(bytes.data()), 0x8102030405060708);
 }
 
 // The buffer is aligned to 8, so one byte in is unaligned for every width.
-void test_read_unaligned() {
+TEST(Wire, ReadUnaligned) {
     alignas(8) const uint8_t bytes[] = {0xFF, 0x01, 0x02, 0x03, 0x04,
                                         0x05, 0x06, 0x07, 0x08};
-    assert(read_u16(bytes + 1) == 0x0102);
-    assert(read_u32(bytes + 1) == 0x01020304);
-    assert(read_u48(bytes + 1) == 0x010203040506);
-    assert(read_u64(bytes + 1) == 0x0102030405060708);
+    EXPECT_EQ(read_u16(bytes + 1), 0x0102);
+    EXPECT_EQ(read_u32(bytes + 1), 0x01020304);
+    EXPECT_EQ(read_u48(bytes + 1), 0x010203040506);
+    EXPECT_EQ(read_u64(bytes + 1), 0x0102030405060708);
 }
 
 // Different sizes prove that each length drives its own step.
-void test_two_messages_then_end_marker() {
+TEST(Wire, TwoMessagesThenEndMarker) {
     const Bytes file = {0x00, 0x03, 'A', 'B', 'C', 0x00, 0x01, 'D', 0x00, 0x00};
     FrameReader reader(file);
 
     const auto first = reader.next_message();
-    assert(first);
-    assert(Bytes(first->begin(), first->end()) == (Bytes{'A', 'B', 'C'}));
-    assert(reader.stop_reason() == StopReason::None);
+    ASSERT_TRUE(first);
+    EXPECT_EQ(Bytes(first->begin(), first->end()), (Bytes{'A', 'B', 'C'}));
+    EXPECT_EQ(reader.stop_reason(), StopReason::None);
 
     const auto second = reader.next_message();
-    assert(second);
-    assert(Bytes(second->begin(), second->end()) == Bytes{'D'});
-    assert(reader.stop_reason() == StopReason::None);
+    ASSERT_TRUE(second);
+    EXPECT_EQ(Bytes(second->begin(), second->end()), Bytes{'D'});
+    EXPECT_EQ(reader.stop_reason(), StopReason::None);
 
     expect_stop(reader, StopReason::EndMarker);
 }
 
 // The bytes after the marker form a valid message, so reading on would show.
-void test_bytes_after_end_marker_ignored() {
+TEST(Wire, BytesAfterEndMarkerIgnored) {
     const Bytes file = {0x00, 0x00, 0x00, 0x01, 'A'};
     FrameReader reader(file);
     expect_stop(reader, StopReason::EndMarker);
@@ -78,29 +78,29 @@ void test_bytes_after_end_marker_ignored() {
 }
 
 // A missing end marker is not damage if the last message is whole.
-void test_file_ends_after_message() {
+TEST(Wire, FileEndsAfterMessage) {
     const Bytes file = {0x00, 0x02, 'A', 'B'};
     FrameReader reader(file);
-    assert(reader.next_message());
+    EXPECT_TRUE(reader.next_message());
     expect_stop(reader, StopReason::EndOfBytes);
 }
 
 // An empty file ends between messages, so it is not truncated.
-void test_empty_file() {
+TEST(Wire, EmptyFile) {
     FrameReader reader(std::span<const uint8_t>{});
     expect_stop(reader, StopReason::EndOfBytes);
 }
 
 // One byte is not enough to know the length.
-void test_cut_inside_length() {
+TEST(Wire, CutInsideLength) {
     const Bytes file = {0x00, 0x01, 'A', 0x00};
     FrameReader reader(file);
-    assert(reader.next_message());
+    EXPECT_TRUE(reader.next_message());
     expect_stop(reader, StopReason::Truncated);
 }
 
 // Covers both one byte short and no message bytes at all.
-void test_cut_inside_message() {
+TEST(Wire, CutInsideMessage) {
     const Bytes one_byte_short = {0x00, 0x03, 'A', 'B'};
     FrameReader short_reader(one_byte_short);
     expect_stop(short_reader, StopReason::Truncated);
@@ -111,7 +111,7 @@ void test_cut_inside_message() {
 }
 
 // Every reason must stick, however often the caller asks again.
-void test_stays_stopped() {
+TEST(Wire, StaysStopped) {
     const Bytes end_marker = {0x00, 0x00};
     const Bytes no_bytes = {};
     const Bytes truncated = {0x00};
@@ -128,29 +128,13 @@ void test_stays_stopped() {
 }
 
 // Comparing addresses, not contents, is what proves nothing was copied.
-void test_view_points_into_file() {
+TEST(Wire, ViewPointsIntoFile) {
     const Bytes file = {0x00, 0x02, 'A', 'B'};
     FrameReader reader(file);
     const auto message = reader.next_message();
-    assert(message);
-    assert(message->data() == file.data() + 2);
-    assert(message->size() == 2);
+    ASSERT_TRUE(message);
+    EXPECT_EQ(message->data(), file.data() + 2);
+    EXPECT_EQ(message->size(), 2);
 }
 
-// Runs every case; the first failed assert aborts the program.
-int main() {
-    test_read_u16();
-    test_read_u32();
-    test_read_u48();
-    test_read_u64();
-    test_read_unaligned();
-    test_two_messages_then_end_marker();
-    test_bytes_after_end_marker_ignored();
-    test_file_ends_after_message();
-    test_empty_file();
-    test_cut_inside_length();
-    test_cut_inside_message();
-    test_stays_stopped();
-    test_view_points_into_file();
-    std::cout << "wire passed\n";
-}
+// NOLINTEND(bugprone-unchecked-optional-access)
