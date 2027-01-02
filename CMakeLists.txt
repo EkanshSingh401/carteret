@@ -19,3 +19,9 @@ add_test(NAME wire COMMAND wire_test)
 
 add_executable(messages_test itch/messages_test.cpp)
 add_test(NAME messages COMMAND messages_test)
+
+add_executable(message_count_test itch/message_count_test.cpp)
+add_test(NAME message_count COMMAND message_count_test)
+
+add_executable(count_messages tools/count_messages.cpp)
+target_include_directories(count_messages PRIVATE .)
